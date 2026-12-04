@@ -230,6 +230,9 @@
 ///   )
 /// )
 /// ```
+/// 
+/// Also refer to the tutorial section
+/// #link("tutorials/legend#customization-of-legend-icons")[Legend Tutorial − Customization of legend icons] for more details.
 #let legend-icon(
   /// The content of the legend icon. This is usually a small representation
   /// of a plot.
