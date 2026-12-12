@@ -1,6 +1,8 @@
 #import "../assertations.typ"
 #import "../logic/limits.typ": compute-primitive-limits
-#import "../logic/process-coordinates.typ": convert-bezier-curve, transform-point
+#import "../logic/process-coordinates.typ": (
+  convert-bezier-curve, transform-point,
+)
 #import "../math.typ": vec
 #import "@preview/tiptoe:0.4.0"
 
@@ -9,23 +11,22 @@
 
 #let path-to-curve(
   ..vertices,
-  closed: false
+  closed: false,
 ) = {
   vertices = vertices.pos()
   if vertices.len() == 0 { return }
 
   let is-vertex(v) = type(v) == array and type(v.first()) != array
   let extract-vertex(v) = {
-    if is-vertex(v) { v }
-    else { v.first() }
+    if is-vertex(v) { v } else { v.first() }
   }
-  
+
   let curve-elements = ()
   let start-in = none
   let out = none
   for vertex in vertices {
     let v = extract-vertex(vertex)
-    
+
     if is-vertex(vertex) {
       if out == none {
         curve-elements.push((v,))
@@ -52,9 +53,9 @@
   }
 
   let to-curve-element(x) = {
-    if x.len() == 1 { curve.line(..x) }
-    else if x.len() == 2 { curve.quad(..x) }
-    else if x.len() == 3 { curve.cubic(..x) }
+    if x.len() == 1 { curve.line(..x) } else if x.len() == 2 {
+      curve.quad(..x)
+    } else if x.len() == 3 { curve.cubic(..x) }
   }
   curve-elements = curve-elements.map(to-curve-element)
   let start = extract-vertex(vertices.first())
@@ -64,7 +65,7 @@
     }
     curve-elements.push(curve.close(mode: "straight"))
   }
-  
+
   (
     curve.move(start),
     ..curve-elements,
@@ -72,13 +73,13 @@
 }
 
 
-/// Draws a path into the data area. Each vertex may be given as data coordinates, 
-/// as percentage relative to the data area or in absolute lengths (see @rect). 
+/// Draws a path into the data area. Each vertex may be given as data coordinates,
+/// as percentage relative to the data area or in absolute lengths (see @rect).
 ///
 /// ```example
 /// #lq.diagram(
 ///   height: 3.8cm,
-///   width: 4cm, 
+///   width: 4cm,
 ///   lq.path(
 ///     ((0, 1), (0, -1)),
 ///     ((.5, 1), (0, 1)),
@@ -89,14 +90,12 @@
 ///   )
 /// )
 /// ```
-/// 
 #let path(
-
-  /// Vertices and curve elements. See the Typst built-in `path` function. 
+  /// Vertices and curve elements. See the Typst built-in `path` function.
   /// -> array
   ..vertices,
 
-  /// How to fill the path.  
+  /// How to fill the path.
   /// -> none | color | gradient | tiling
   fill: none,
 
@@ -104,33 +103,32 @@
   /// -> auto | none | stroke
   stroke: auto,
 
-  /// Whether to close the path. 
+  /// Whether to close the path.
   /// -> bool
   closed: false,
 
   /// Places an arrow tip on the curve. This expects a mark as specified by
-  /// the #link("https://typst.app/universe/package/tiptoe")[Tiptoe package]. 
+  /// the #link("https://typst.app/universe/package/tiptoe")[Tiptoe package].
   /// -> none | tiptoe.mark
   tip: none,
-  
-  /// Places an arrow tail on the curve. This expects a mark as specified by 
-  /// the #link("https://typst.app/universe/package/tiptoe")[Tiptoe package]. 
+
+  /// Places an arrow tail on the curve. This expects a mark as specified by
+  /// the #link("https://typst.app/universe/package/tiptoe")[Tiptoe package].
   /// -> none | tiptoe.mark
   toe: none,
 
-  /// The legend label for this plot. See @plot.label. 
+  /// The legend label for this plot. See @plot.label.
   /// -> content
   label: none,
 
-  /// Whether to clip the plot to the data area. See @plot.clip. 
+  /// Whether to clip the plot to the data area. See @plot.clip.
   /// -> bool
   clip: true,
-  
-  /// Determines the $z$ position of this plot in the order of rendered diagram objects. 
-  /// See @plot.z-index.  
+
+  /// Determines the $z$ position of this plot in the order of rendered diagram objects.
+  /// See @plot.z-index.
   /// -> int | float
   z-index: 2,
-
 ) = {
   assertations.assert-no-named(vertices, fn: "path")
 
@@ -138,49 +136,53 @@
   let add(p, q) = (p.at(0) + q.at(0), p.at(1) + q.at(1))
 
   vertices = vertices.pos()
-  let all-points = vertices.enumerate().map(((i, v)) => {
-    if type(v.at(0)) != array { return (v,) }
-    if v.len() == 3 { 
-      return (v.at(0),) + v.slice(1).map(c => {
-         if not c.map(type).all(x => x in (int, float)) { return v.at(0) }
-        add(v.at(0), c)
-      }) 
-    } 
-    let vs = (v.at(0),)
-    if i != 0 and v.at(1).map(type).all(x => x in (int, float)){
-      vs.push(add(v.at(0), v.at(1)))
-    }
-    if i != vertices.len() - 1 {
-      // vs.push(sub(v.at(0), v.at(1)))
-    }
-    return vs
-  }).join()
-  // vertices = all-points  
-  // let all-points = vertices
+
+  // All vertices and control points:
+  let bounding-polygon = vertices
+    .enumerate()
+    .map(((i, v)) => {
+      if type(v.at(0)) != array { return (v,) }
+      if v.len() == 3 {
+        return (
+          (v.at(0),)
+            + v
+              .slice(1)
+              .map(c => {
+                if c.map(type).all(x => x in (int, float)) {
+                  add(v.at(0), c)
+                } else { v.at(0) }
+              })
+        )
+      }
+      let vs = (v.at(0),)
+      if i != 0 and v.at(1).map(type).all(x => x in (int, float)) {
+        vs.push(add(v.at(0), v.at(1)))
+      }
+      if i != vertices.len() - 1 {
+        // vs.push(sub(v.at(0), v.at(1)))
+      }
+      return vs
+    })
+    .join()
   (
     vertices: vertices,
-    plot: (plot, transform) => { 
+    plot: (plot, transform) => {
       if "make-legend" in plot {
         return std.rect(
-          width: 100%, height: 100%, 
-          fill: fill, stroke: stroke
+          width: 100%,
+          height: 100%,
+          fill: fill,
+          stroke: stroke,
         )
       }
 
-      let new-vertices = vertices.map(v => {
+      let transformed-vertices = vertices.map(v => {
         if type(v.at(0)) != array { return transform-point(..v, transform) }
         return convert-bezier-curve(v, transform)
-        let p = transform-point(..v.at(0), transform)
-        let cs = v.slice(1).map(c => {
-          let cabs = add(v.at(0), c)
-          let cabs = c
-          sub(transform-point(..cabs, transform), p)
-        })
-        (p,) + cs
       })
       let segments = path-to-curve(
         closed: closed,
-        ..new-vertices
+        ..transformed-vertices,
       )
       let curve = std.curve
       if tip != none or toe != none {
@@ -189,16 +191,17 @@
 
       place(
         curve(
-          ..segments, 
-          fill: fill, stroke: stroke, 
-        )
+          ..segments,
+          fill: fill,
+          stroke: stroke,
+        ),
       )
     },
-    xlimits: compute-primitive-limits.with(all-points.map(x => x.at(0))),
-    ylimits: compute-primitive-limits.with(all-points.map(x => x.at(1))),
+    xlimits: compute-primitive-limits.with(bounding-polygon.map(x => x.at(0))),
+    ylimits: compute-primitive-limits.with(bounding-polygon.map(x => x.at(1))),
     label: label,
     legend: true,
     clip: clip,
-    z-index: z-index
+    z-index: z-index,
   )
 }
