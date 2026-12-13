@@ -1,23 +1,27 @@
 #import "../assertations.typ"
 #import "../logic/limits.typ": compute-primitive-limits
-#import "../logic/process-coordinates.typ": all-data-coordinates, convert-rect
+#import "../logic/process-coordinates.typ": (
+  all-data-coordinates, convert-bezier-curve, convert-rect,
+)
 #import "../process-styles.typ": twod-ify-alignment
 #import "../logic/time.typ"
+#import "../logic/bezier-arc.typ": bezier-arc
 #import "rect.typ": normalize-rect
+#import "path.typ": path-to-curve
 
 /// Plots an ellipse or circle with origin `(x, y)`. The origin coordinates as well
-/// as width and height can either be given as 
+/// as width and height can either be given as
 /// - data coordinates (`int` or `float`),
 /// - or absolute coordinates from the top left corner of the data area (`length`),
 /// - or in percent relative to the data area (`ratio`),
-/// - or a combination of the latter two (`relative`).  
-/// 
+/// - or a combination of the latter two (`relative`).
+///
 /// Note that coordinate types can also be mixed (e.g., a length for `x` and a scalar for `y`).
-/// 
-/// 
-/// For example in order to access the center, you can write `(50%, 50%)`. 
-/// 
-/// 
+///
+///
+/// For example in order to access the center, you can write `(50%, 50%)`.
+///
+///
 /// ```example
 /// #lq.diagram(
 ///   width: 3cm, height: 3cm,
@@ -26,30 +30,46 @@
 ///   lq.ellipse(50%, 50%, width: 45%, height: 45%, stroke: blue)
 /// )
 /// ```
-/// 
+///
 #let ellipse(
-  
-  /// The x coordinate of the origin.
+  /// The x coordinate of the origin can either be given in data coordinates (`float`
+  /// or `datetime`) or a screen coordinates (`ratio`, `length`, or `relative`)
+  /// and must be in the same category as @ellipse.y.
+  ///
+  /// When the origin is given in screen coordinates, @ellipse.align can be used
+  /// to control the alignment of the ellipse at the origin.
   /// -> float | relative | datetime
-  x, 
+  x,
 
-  /// The y coordinate of the origin.
+  /// The y coordinate of the origin. See @ellipse.x.
   /// -> float | relative | datetime
   y,
 
-  /// The width of the ellipse. 
+  /// The width of the ellipse can either be given in data coordinates (`float`
+  /// or `duration`) or a screen coordinates (`ratio`, `length`, or `relative`)
+  /// and must be in the same category as @ellipse.height. If width and height are
+  /// data coordinates, the origin must also be in data coordinates.
+  ///
+  /// The width can only be a `duration` if @ellipse.x is of type `datetime`.
+  ///
+  /// If set to `auto`, the width will be determined by the content of the ellipse.
+  ///
+  ///
   /// -> auto | float | relative | duration
   width: auto,
 
-  /// The height of the ellipse. 
+  /// The height of the ellipse. See @ellipse.width for more information.
+  /// The height can only be a `duration` if @ellipse.y is of type `datetime`.
+  /// If set to `auto`, the height will be determined by the content of the ellipse.
   /// -> auto | float | relative | duration
-  height: auto, 
+  height: auto,
 
-  /// How to align the ellipse at the origin. 
+  /// How to align the ellipse at the origin. If @ellipse.width and @ellipse.height
+  /// are in data coordinates, this must be `center + horizon`.
   /// -> alignment
-  align: left + top,
+  align: center + horizon,
 
-  /// How to fill the ellipse.  
+  /// How to fill the ellipse.
   /// -> none | color | gradient | tiling
   fill: none,
 
@@ -61,40 +81,41 @@
   /// -> relative | dictionary
   inset: 5pt,
 
-  /// How much to expand the ellipse beyond its defined size.
-  /// See the built-in [`std.ellipse#outset`](https://typst.app/docs/reference/visualize/ellipse/#parameters-outset).
-  /// -> relative | dictionary
-  outset: 0pt,
+  /// The angle of rotation of the ellipse.
+  /// -> angle
+  angle: 0deg,
 
-  /// The legend label for this plot. See @plot.label. 
+  /// The legend label for this plot. See @plot.label.
   /// -> content
   label: none,
 
-  /// Whether to clip the plot to the data area. See @plot.clip. 
+  /// Whether to clip the plot to the data area. See @plot.clip.
   /// -> bool
   clip: true,
-  
-  /// Determines the $z$ position of this plot in the order of rendered diagram 
-  /// objects. See @plot.z-index.  
+
+  /// Determines the $z$ position of this plot in the order of rendered diagram
+  /// objects. See @plot.z-index.
   /// -> int | float
   z-index: 2,
 
-  /// An optional body to place inside the ellipse. If `width` and/or `height` are set to `auto`, they will adapt to the content. 
+  /// An optional body to place inside the ellipse. If `width` and/or `height`
+  /// are set to `auto`, they will adapt to the content.
+  ///
+  /// This is only supported if @ellipse.width and @ellipse.height are given
+  /// in screen coordinates (`ratio`, `length`, or `relative`).
   /// -> any
-  ..body
-
+  ..body,
 ) = {
   assertations.assert-no-named(body, fn: "ellipse")
 
   let body = body.pos().at(0, default: none)
 
-  
   let datetime-axes = (:)
 
   if type(width) == duration {
     assert(
       type(x) == datetime,
-      message: "The rectangle width can only be a duration if the x-coordinate is a datetime"
+      message: "The ellipse width can only be a duration if the x-coordinate is a datetime",
     )
     width = width.seconds()
   }
@@ -102,7 +123,7 @@
   if type(height) == duration {
     assert(
       type(y) == datetime,
-      message: "The rectangle height can only be a duration if the y-coordinate is a datetime"
+      message: "The ellipse height can only be a duration if the y-coordinate is a datetime",
     )
     height = height.seconds()
   }
@@ -116,47 +137,113 @@
     datetime-axes.y = true
   }
 
-  
+  assert(
+    (type(x) in (int, float) and type(y) in (int, float))
+      or (
+        type(x) in (ratio, relative, length)
+          and type(y) in (ratio, relative, length)
+      ),
+    message: "The ellipse origin coordinates must be either both data coordinates or both screen coordinates (ratio, length, relative)",
+  )
+  assert(
+    (type(width) in (int, float) and type(height) in (int, float))
+      or (
+        type(width) in (ratio, relative, length)
+          and type(height) in (ratio, relative, length)
+      ),
+    message: "The ellipse width and height must be either both data coordinates or both screen coordinates (ratio, length, relative)",
+  )
+  let xlimits
+  let ylimits
+  let segments
+  if type(width) in (int, float) {
+    // Otherwise, the ellipse is not well-defined
+    assert(
+      type(x) in (int, float),
+      message: "Setting the ellipse width/height in terms of data coordinates is only allowed if the origin x/y coordinates are given in data coordinates",
+    )
+    // Otherwise the origin is not well-defined
+    assert(
+      align == center + horizon,
+      message: "When using data coordinates for the ellipse width/height, the alignment must be center + horizon",
+    )
+
+    segments = bezier-arc(
+      origin: (x, y),
+      width: width,
+      height: height,
+      arc: 360deg,
+      rotate: angle,
+    )
+    let bounding-polygon = segments.map(segment => segment.first())
+    xlimits = compute-primitive-limits.with(bounding-polygon.map(x => x.at(0)))
+    ylimits = compute-primitive-limits.with(bounding-polygon.map(x => x.at(1)))
+  } else {
+    xlimits = compute-primitive-limits.with((x,))
+    ylimits = compute-primitive-limits.with((y,))
+  }
+
   (
-    x: x, 
+    x: x,
     y: y,
-    plot: (plot, transform) => { 
+    plot: (plot, transform) => {
       if "make-legend" in plot {
         return std.ellipse(
-          width: 100%, height: 100%, 
-          fill: fill, stroke: stroke
+          width: 100%,
+          height: 100%,
+          fill: fill,
+          stroke: stroke,
         )
       }
 
-      let (dx, width, dy, height) = convert-rect(
-        x, y, 
-        width, height, 
-        transform, 
-        align: twod-ify-alignment(align)
-      )
+      if type(width) in (int, float) {
+        let transformed-segments = segments.map(v => {
+          if type(v.at(0)) != array { return transform-point(..v, transform) }
+          return convert-bezier-curve(v, transform)
+        })
 
-
-      let ellipse = std.ellipse(
-          fill: fill, 
+        place(
+          std.curve(
+            ..path-to-curve(
+              closed: true,
+              ..transformed-segments,
+            ),
+            fill: fill,
+            stroke: stroke,
+          ),
+        )
+      } else {
+        let (dx, width, dy, height) = convert-rect(
+          x,
+          y,
+          width,
+          height,
+          transform,
+          align: twod-ify-alignment(align),
+        )
+        let ellipse = std.ellipse(
+          fill: fill,
           stroke: stroke,
-          inset: inset, 
-          outset: outset,
+          inset: inset,
           width: width,
           height: height,
-          body
-      )
+          body,
+        )
 
-
-      (ellipse, dx, dy) = normalize-rect(ellipse, dx: dx, dy: dy)
-
-      place(dx: dx, dy: dy, ellipse)
+        (ellipse, dx, dy) = normalize-rect(ellipse, dx: dx, dy: dy)
+        place(dx: dx, dy: dy, std.rotate(
+          angle,
+          origin: center + horizon,
+          ellipse,
+        ))
+      }
     },
-    xlimits: compute-primitive-limits.with((x, if all-data-coordinates((x, width)) { x + width } else { x })),
-    ylimits: compute-primitive-limits.with((y, if all-data-coordinates((y, height)) { y + height } else { y })),
+    xlimits: xlimits,
+    ylimits: ylimits,
     label: label,
     datetime: datetime-axes,
     legend: true,
     clip: clip,
-    z-index: z-index
+    z-index: z-index,
   )
 }
