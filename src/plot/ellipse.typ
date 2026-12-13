@@ -9,28 +9,49 @@
 #import "rect.typ": normalize-rect
 #import "path.typ": path-to-curve
 
-/// Plots an ellipse or circle with origin `(x, y)`. The origin coordinates as well
-/// as width and height can either be given as
-/// - data coordinates (`int` or `float`),
-/// - or absolute coordinates from the top left corner of the data area (`length`),
-/// - or in percent relative to the data area (`ratio`),
-/// - or a combination of the latter two (`relative`).
+/// Adds an ellipse or circle to the diagram.
+/// 
+/// The origin coordinates as well as width and height can either be given as
+/// - _data coordinates_ (`int` or `float`),
+/// - or _screen coordinates_ as absolute `length` coordinates from the top left 
+///   corner of the data area, in percent relative to the data area (`ratio`),
+///   or a combination of the latter two (a `relative`).
 ///
-/// Note that coordinate types can also be mixed (e.g., a length for `x` and a scalar for `y`).
+/// This way, the ellipse function serves both for plotting and as an 
+/// annotation tool.
 ///
 ///
-/// For example in order to access the center, you can write `(50%, 50%)`.
-///
+/// In the following example, we place two ellipses in data coordinates,
+/// and a third one as an annotation exactly in the middle of the diagram.
 ///
 /// ```example
 /// #lq.diagram(
 ///   width: 3cm, height: 3cm,
-///   lq.ellipse(2, 2, width: 10, height: 4, fill: yellow),
-///   lq.ellipse(10, 4, width: 4, height: 4, fill: red),
-///   lq.ellipse(50%, 50%, width: 45%, height: 45%, stroke: blue)
+///   lq.ellipse(3, 2, width: 6, height: 4, fill: yellow),
+///   lq.ellipse(5, 5, width: 4, height: 2, angle: -45deg),
+///   lq.ellipse(50%, 50%, width: 45%, height: 45%, stroke: blue)[
+///     Center
+///   ]
 /// )
 /// ```
-///
+/// 
+/// The following example demonstrates the difference of ellipses in data and
+/// screen coordinates with regards to axis transformations. While the
+/// logarithmic y-axis scaling deforms the appearance of the ellipse, an ellipse
+/// defined in screen coordinates is unaffected by axis transformations.
+/// ```example
+/// #lq.diagram(
+///   yscale: "log",
+///   lq.ellipse(
+///     40, 11,
+///     width: 20,
+///     height: 10,
+///     angle: 45deg,
+///     stroke: red,
+///   ),
+///   lq.ellipse(50%, 50%, width: 45%, height: 45%)[Center]
+/// )
+/// ```
 #let ellipse(
   /// The x coordinate of the origin can either be given in data coordinates (`float`
   /// or `datetime`) or a screen coordinates (`ratio`, `length`, or `relative`)
