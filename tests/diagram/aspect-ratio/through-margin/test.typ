@@ -51,7 +51,7 @@
   aspect-ratio: 1,
   margin: (top: 0%, bottom: 0%, left: 20%, right: 20%),
   xlim: (auto, 1),
-  lq.ellipse(0, 0, width: 1, height: 1),
+  lq.ellipse(0.5, 0.5, width: 1, height: 1),
 )
 
 #pagebreak()
@@ -63,7 +63,7 @@
   aspect-ratio: 1,
   margin: (top: 0%, bottom: 0%, left: 0%, right: 0%),
   ylim: (0, 1),
-  lq.ellipse(0, 0, width: 1, height: 1),
+  lq.ellipse(0.5, 0.5, width: 1, height: 1),
 )
 
 #pagebreak()
@@ -78,7 +78,7 @@
   aspect-ratio: 1,
   margin: (top: 0%, bottom: 0%, left: 0%, right: 0%),
   xlim: (auto, 1.2),
-  lq.ellipse(0, 0, width: 1, height: 1),
+  lq.ellipse(0.5, 0.5, width: 1, height: 1),
 )
 
 #set page(width: auto, height: auto)
