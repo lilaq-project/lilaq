@@ -46,15 +46,13 @@
   y,
 
   /// The width of the ellipse can either be given in data coordinates (`float`
-  /// or `duration`) or a screen coordinates (`ratio`, `length`, or `relative`)
+  /// or `duration`) or a screen coordinates (`auto`, `ratio`, `length`, or `relative`)
   /// and must be in the same category as @ellipse.height. If width and height are
   /// data coordinates, the origin must also be in data coordinates.
   ///
   /// The width can only be a `duration` if @ellipse.x is of type `datetime`.
   ///
   /// If set to `auto`, the width will be determined by the content of the ellipse.
-  ///
-  ///
   /// -> auto | float | relative | duration
   width: auto,
 
@@ -136,21 +134,17 @@
     y = time.to-seconds(y).first()
     datetime-axes.y = true
   }
+  let is-screen-coordinate(coord) = type(coord) in (ratio, relative, length) or coord == auto
+  let is-data-coordinate(coord) = type(coord) in (int, float)
 
   assert(
-    (type(x) in (int, float) and type(y) in (int, float))
-      or (
-        type(x) in (ratio, relative, length)
-          and type(y) in (ratio, relative, length)
-      ),
+    (is-data-coordinate(x) and is-data-coordinate(y))
+      or (is-screen-coordinate(x) and is-screen-coordinate(y)),
     message: "The ellipse origin coordinates must be either both data coordinates or both screen coordinates (ratio, length, relative)",
   )
   assert(
-    (type(width) in (int, float) and type(height) in (int, float))
-      or (
-        type(width) in (ratio, relative, length)
-          and type(height) in (ratio, relative, length)
-      ),
+    (is-data-coordinate(width) and is-data-coordinate(height))
+      or (is-screen-coordinate(width) and is-screen-coordinate(height)),
     message: "The ellipse width and height must be either both data coordinates or both screen coordinates (ratio, length, relative)",
   )
   let xlimits
@@ -213,14 +207,18 @@
           ),
         )
       } else {
-        let (dx, width, dy, height) = convert-rect(
-          x,
-          y,
-          width,
-          height,
-          transform,
-          align: twod-ify-alignment(align),
-        )
+        let dx = x
+        if type(dx) in (int, float) { dx = transform(dx, 1).at(0) }
+        let dy = y
+        if type(dy) in (int, float) { dy = transform(1, dy).at(1) }
+        // let (dx, width, dy, height) = convert-rect(
+        //   x,
+        //   y,
+        //   width,
+        //   height,
+        //   transform,
+        //   align: twod-ify-alignment(align),
+        // )
         let ellipse = std.ellipse(
           fill: fill,
           stroke: stroke,
@@ -234,7 +232,7 @@
         place(dx: dx, dy: dy, std.rotate(
           angle,
           origin: center + horizon,
-          ellipse,
+          place(align, ellipse),
         ))
       }
     },
