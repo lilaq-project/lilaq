@@ -21,7 +21,7 @@
   if calc.abs(arc) > 360deg {
     arc = 360deg
   }
-  let num-segments = int(calc.ceil(calc.abs(arc / 90deg))) * 4
+  let num-segments = int(calc.ceil(calc.abs(arc / 90deg))) * 5
   let segment-angle = arc / num-segments
 
   let y0 = calc.sin(segment-angle / 2)

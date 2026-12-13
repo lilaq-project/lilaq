@@ -62,8 +62,8 @@
   /// -> auto | float | relative | duration
   height: auto,
 
-  /// How to align the ellipse at the origin. If @ellipse.width and @ellipse.height
-  /// are in data coordinates, this must be `center + horizon`.
+  /// How to align the ellipse at the origin. If @ellipse.angle is not `0deg`, 
+  /// this must be `center + horizon`.
   /// -> alignment
   align: center + horizon,
 
@@ -79,7 +79,8 @@
   /// -> relative | dictionary
   inset: 5pt,
 
-  /// The angle of rotation of the ellipse.
+  /// The angle of rotation of the ellipse. For any other value than `0deg`,
+  /// @ellipse.align must be set to `center + horizon`.
   /// -> angle
   angle: 0deg,
 
@@ -134,7 +135,9 @@
     y = time.to-seconds(y).first()
     datetime-axes.y = true
   }
-  let is-screen-coordinate(coord) = type(coord) in (ratio, relative, length) or coord == auto
+  let is-screen-coordinate(coord) = (
+    type(coord) in (ratio, relative, length) or coord == auto
+  )
   let is-data-coordinate(coord) = type(coord) in (int, float)
 
   assert(
@@ -147,6 +150,14 @@
       or (is-screen-coordinate(width) and is-screen-coordinate(height)),
     message: "The ellipse width and height must be either both data coordinates or both screen coordinates (ratio, length, relative)",
   )
+  if angle != 0deg {
+    // Otherwise the origin is not well-defined
+    assert(
+      align == center + horizon,
+      message: "With angles other than 0deg, the alignment must be center + horizon",
+    )
+  }
+  align = twod-ify-alignment(align)
   let xlimits
   let ylimits
   let segments
@@ -156,11 +167,16 @@
       type(x) in (int, float),
       message: "Setting the ellipse width/height in terms of data coordinates is only allowed if the origin x/y coordinates are given in data coordinates",
     )
-    // Otherwise the origin is not well-defined
-    assert(
-      align == center + horizon,
-      message: "When using data coordinates for the ellipse width/height, the alignment must be center + horizon",
-    )
+    if align.x == left {
+      x += width / 2
+    } else if align.x == right {
+      x -= width / 2
+    }
+    if align.y == bottom {
+      y += height / 2
+    } else if align.y == top {
+      y -= height / 2
+    }
 
     segments = bezier-arc(
       origin: (x, y),
@@ -211,14 +227,7 @@
         if type(dx) in (int, float) { dx = transform(dx, 1).at(0) }
         let dy = y
         if type(dy) in (int, float) { dy = transform(1, dy).at(1) }
-        // let (dx, width, dy, height) = convert-rect(
-        //   x,
-        //   y,
-        //   width,
-        //   height,
-        //   transform,
-        //   align: twod-ify-alignment(align),
-        // )
+
         let ellipse = std.ellipse(
           fill: fill,
           stroke: stroke,
