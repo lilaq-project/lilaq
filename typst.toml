@@ -1,3 +1,4 @@
+
 [package]
 name = "lilaq"
 version = "0.7.0"
@@ -11,3 +12,7 @@ repository = "https://github.com/lilaq-project/lilaq"
 homepage = "https://lilaq.org"
 keywords = ["plotting", "diagram", "axis", "matplotlib", "tikz", "pgfplots", "graph", "visualisation", "chart"]
 categories = ["visualization"]
+
+
+[tool.package-check.lints]
+"src/kebab-case" = { allow.matches = ["set_", "_.*", "Ax?y?", "Bx?y?"] }
